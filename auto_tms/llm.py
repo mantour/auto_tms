@@ -53,6 +53,14 @@ async def solve_captcha(image_bytes: bytes, mime_type: str = "image/png") -> str
         return _captcha_ddddocr(image_bytes)
 
 
+def _anthropic_text(message) -> str:
+    """Join the text blocks of a response (newer models emit thinking blocks first)."""
+    text = "".join(b.text for b in message.content if b.type == "text")
+    if not text:
+        logger.warning("Claude returned no text (stop_reason=%s)", message.stop_reason)
+    return text
+
+
 async def _captcha_anthropic(image_bytes: bytes, mime_type: str) -> str:
     import anthropic
 
@@ -62,7 +70,7 @@ async def _captcha_anthropic(image_bytes: bytes, mime_type: str) -> str:
 
     message = await client.messages.create(
         model=model,
-        max_tokens=64,
+        max_tokens=4096,
         messages=[{
             "role": "user",
             "content": [
@@ -71,7 +79,7 @@ async def _captcha_anthropic(image_bytes: bytes, mime_type: str) -> str:
             ],
         }],
     )
-    raw = message.content[0].text.strip()
+    raw = _anthropic_text(message).strip()
     return _clean_captcha(raw)
 
 
@@ -157,15 +165,15 @@ async def _mc_anthropic(
     import anthropic
 
     client = anthropic.AsyncAnthropic()
-    model = os.getenv("TMS_LLM_MODEL", "claude-sonnet-4-20250514")
+    model = os.getenv("TMS_LLM_MODEL", "claude-sonnet-5-5")
     prompt = _build_mc_prompt(questions, attempts)
 
     message = await client.messages.create(
         model=model,
-        max_tokens=1024,
+        max_tokens=16000,
         messages=[{"role": "user", "content": prompt}],
     )
-    return _parse_mc_response(message.content[0].text)
+    return _parse_mc_response(_anthropic_text(message))
 
 
 async def _mc_openai(

@@ -9,7 +9,7 @@ help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-14s %s\n", $$1, $$2}'
 
 setup: ## Install dependencies and playwright
-	uv venv && uv pip install -e ".[ocr]"
+	uv venv && uv pip install -e ".[ocr,anthropic,openai]"
 	$(BIN)/playwright install --with-deps chromium
 
 config: ## Configure credentials, host, proxy, and LLM
